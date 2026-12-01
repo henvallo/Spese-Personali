@@ -100,11 +100,11 @@
           <div class="truncate">
             <div class="flex items-center gap-1.5">
               <h1 class="text-base font-bold tracking-tight leading-tight">Spese Personali</h1>
-              <span class="px-1.5 py-0.5 text-[10px] font-bold rounded-md bg-white/20 text-teal-50 shrink-0">v2.3</span>
+              <span class="px-1.5 py-0.5 text-[10px] font-bold rounded-md bg-white/20 text-teal-50 shrink-0">v2.4</span>
             </div>
             <p class="text-[11px] text-teal-100/90 truncate flex items-center gap-1">
               <span class="inline-block w-1.5 h-1.5 rounded-full bg-amber-300"></span>
-              <span>Solo Uscite · Carta &amp; Contanti · 28/11/2026</span>
+              <span>Solo Uscite · Carta &amp; Contanti · 01/12/2026</span>
             </p>
           </div>
         </div>
@@ -448,7 +448,7 @@
         <div>
           <div class="flex items-center gap-2">
             <h2 class="text-base font-extrabold text-slate-900">Impostazioni Spese Personali</h2>
-            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-teal-50 text-[#0f766e]">v2.3 · 28/11/2026</span>
+            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-teal-50 text-[#0f766e]">v2.4 · 01/12/2026</span>
           </div>
           <p id="settingsMonthLabel" class="text-xs text-slate-500"></p>
         </div>
@@ -722,12 +722,15 @@
         }
         MONTHS.forEach((m) => {
           if (parsed.months && parsed.months[m.key] && Array.isArray(parsed.months[m.key].movements)) {
-            base.months[m.key] = {
-              movements: parsed.months[m.key].movements.map((item) => ({
+            parsed.months[m.key].movements.forEach((item) => {
+              const normalizedItem = {
                 ...item,
                 paymentMethod: item.paymentMethod === 'Contanti' ? 'Contanti' : 'Carta'
-              }))
-            };
+              };
+              const itemMonthKey = typeof normalizedItem.date === 'string' ? normalizedItem.date.slice(0, 7) : m.key;
+              const targetBucket = base.months[itemMonthKey] ? itemMonthKey : m.key;
+              base.months[targetBucket].movements.push(normalizedItem);
+            });
           }
         });
         return base;
@@ -1673,30 +1676,47 @@
 
       const notesVal = document.getElementById('notesInput').value.trim();
       const cleanAmount = round2(Math.abs(rawAmount));
-      const monthObj = state.months[state.currentMonth];
+      const dateMonthKey = dateVal.slice(0, 7);
+      const targetMonthKey = state.months[dateMonthKey] ? dateMonthKey : state.currentMonth;
+      const sourceMonthObj = state.months[state.currentMonth];
+      const targetMonthObj = state.months[targetMonthKey];
 
       let savedId = editingMovementId;
       const wasEditing = Boolean(editingMovementId);
       const originalSnapshot = editingOriginalMovement ? { ...editingOriginalMovement } : null;
 
       if (editingMovementId) {
-        monthObj.movements = monthObj.movements.map((m) =>
-          m.id === editingMovementId
-            ? {
-                ...m,
-                date: dateVal,
-                paymentMethod: formState.paymentMethod,
-                category: formState.category,
-                description: descVal,
-                amount: cleanAmount,
-                notes: notesVal,
-                transferred: markAsTransferred ? true : false
-              }
-            : m
-        );
+        if (targetMonthKey === state.currentMonth) {
+          targetMonthObj.movements = targetMonthObj.movements.map((m) =>
+            m.id === editingMovementId
+              ? {
+                  ...m,
+                  date: dateVal,
+                  paymentMethod: formState.paymentMethod,
+                  category: formState.category,
+                  description: descVal,
+                  amount: cleanAmount,
+                  notes: notesVal,
+                  transferred: markAsTransferred ? true : false
+                }
+              : m
+          );
+        } else {
+          sourceMonthObj.movements = sourceMonthObj.movements.filter((m) => m.id !== editingMovementId);
+          targetMonthObj.movements.push({
+            id: editingMovementId,
+            date: dateVal,
+            paymentMethod: formState.paymentMethod,
+            category: formState.category,
+            description: descVal,
+            amount: cleanAmount,
+            notes: notesVal,
+            transferred: markAsTransferred ? true : false
+          });
+        }
       } else {
         savedId = `m_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-        monthObj.movements.push({
+        targetMonthObj.movements.push({
           id: savedId,
           date: dateVal,
           paymentMethod: formState.paymentMethod,
@@ -1706,6 +1726,11 @@
           notes: notesVal,
           transferred: Boolean(markAsTransferred)
         });
+      }
+
+      if (targetMonthKey !== state.currentMonth) {
+        state.currentMonth = targetMonthKey;
+        renderMonthSelector();
       }
 
       saveState();
