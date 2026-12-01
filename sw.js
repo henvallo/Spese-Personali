@@ -1,4 +1,4 @@
-const CACHE_NAME = 'spese-personali-v1';
+const CACHE_NAME = 'spese-personali-v4';
 const ASSETS = ['./', './index.html'];
 
 self.addEventListener('install', (e) => {
