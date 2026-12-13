@@ -87,7 +87,7 @@
           <div class="truncate">
             <div class="flex items-center gap-1.5">
               <h1 class="text-base font-bold tracking-tight leading-tight">Spese Personali</h1>
-              <span class="px-1.5 py-0.5 text-[10px] font-bold rounded-md bg-white/20 text-teal-50 shrink-0">v2.6</span>
+              <span class="px-1.5 py-0.5 text-[10px] font-bold rounded-md bg-white/20 text-teal-50 shrink-0">v2.7</span>
             </div>
             <p class="text-[11px] text-teal-100/90 truncate flex items-center gap-1">
               <span class="inline-block w-1.5 h-1.5 rounded-full bg-amber-300"></span>
@@ -408,7 +408,7 @@
       </div>
 
       <!-- Filtro rapido per Tipologia -->
-      <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5" id="filterChipsContainer"></div>
+      <div class="flex flex-wrap gap-1.5 pb-0.5" id="filterChipsContainer"></div>
 
       <!-- Lista spese del mese -->
       <div id="movementsListContainer" class="space-y-2.5 pb-4"></div>
@@ -435,7 +435,7 @@
         <div>
           <div class="flex items-center gap-2">
             <h2 class="text-base font-extrabold text-slate-900">Impostazioni Spese Personali</h2>
-            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-teal-50 text-[#0f766e]">v2.6 · 13/12/2026</span>
+            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-teal-50 text-[#0f766e]">v2.7 · 13/12/2026</span>
           </div>
           <p id="settingsMonthLabel" class="text-xs text-slate-500"></p>
         </div>
@@ -1528,7 +1528,7 @@
         const active = activeCategoryFilter === catName;
         return `
           <button type="button" data-filter="${catName}"
-            class="filter-chip shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold border transition ${
+            class="filter-chip px-3 py-1.5 rounded-full text-xs font-semibold border transition ${
               active
                 ? 'bg-[#0f766e] text-white border-[#0f766e] shadow-sm'
                 : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
