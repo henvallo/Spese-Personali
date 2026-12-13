@@ -87,11 +87,11 @@
           <div class="truncate">
             <div class="flex items-center gap-1.5">
               <h1 class="text-base font-bold tracking-tight leading-tight">Spese Personali</h1>
-              <span class="px-1.5 py-0.5 text-[10px] font-bold rounded-md bg-white/20 text-teal-50 shrink-0">v2.5</span>
+              <span class="px-1.5 py-0.5 text-[10px] font-bold rounded-md bg-white/20 text-teal-50 shrink-0">v2.6</span>
             </div>
             <p class="text-[11px] text-teal-100/90 truncate flex items-center gap-1">
               <span class="inline-block w-1.5 h-1.5 rounded-full bg-amber-300"></span>
-              <span>100% Privata · PWA Offline · 02/12/2026</span>
+              <span>100% Privata · PWA Offline · 13/12/2026</span>
             </p>
           </div>
         </div>
@@ -122,7 +122,7 @@
       <!-- Barra KPI in tempo reale: Totale Mese, Carta Mese, Contanti Mese, Cumulativo -->
       <div class="bg-[#115e59] px-3 py-2.5 grid grid-cols-4 gap-1.5 border-t border-white/10">
         <div class="bg-white/10 rounded-xl px-2 py-1.5">
-          <div class="text-[10px] uppercase tracking-wider text-teal-200 font-medium truncate">Uscite mese</div>
+          <div id="kpiMonthTotalLabel" class="text-[10px] uppercase tracking-wider text-teal-200 font-medium truncate">Uscite mese</div>
           <div id="kpiMonthTotal" class="text-xs sm:text-sm font-bold text-white tabular-nums truncate">0,00 €</div>
         </div>
 
@@ -242,7 +242,7 @@
           <input type="text" autocomplete="off" id="descInput" placeholder="Es. Supermercato, Carburante, Bolletta luce..." required
             class="w-full text-sm font-medium bg-slate-50 border-2 border-slate-200 focus:border-[#0f766e] focus:bg-white rounded-2xl px-3.5 py-3 text-slate-900 placeholder-slate-400 focus:outline-none transition">
 
-          <div id="quickDescriptions" class="flex gap-1.5 overflow-x-auto no-scrollbar pt-2 pb-0.5"></div>
+          <div id="quickDescriptions" class="flex flex-wrap gap-1.5 pt-2.5 pb-0.5"></div>
         </div>
 
         <!-- Note -->
@@ -327,7 +327,7 @@
         <div id="monthlySummaryPanel" class="space-y-3">
           <div class="grid grid-cols-3 gap-2">
             <div class="bg-slate-50 rounded-2xl p-2.5 border border-slate-100">
-              <div class="text-[10px] font-bold uppercase text-slate-500">Totale Mese</div>
+              <div id="sumMonthTotalLabel" class="text-[10px] font-bold uppercase text-slate-500 truncate">Uscite mese</div>
               <div id="sumMonthTotal" class="text-sm font-extrabold text-slate-900 tabular-nums mt-0.5">0,00 €</div>
             </div>
             <div class="bg-sky-50/70 rounded-2xl p-2.5 border border-sky-100">
@@ -435,7 +435,7 @@
         <div>
           <div class="flex items-center gap-2">
             <h2 class="text-base font-extrabold text-slate-900">Impostazioni Spese Personali</h2>
-            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-teal-50 text-[#0f766e]">v2.5 · 02/12/2026</span>
+            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-teal-50 text-[#0f766e]">v2.6 · 13/12/2026</span>
           </div>
           <p id="settingsMonthLabel" class="text-xs text-slate-500"></p>
         </div>
@@ -1261,7 +1261,7 @@
       const container = document.getElementById('quickDescriptions');
       container.innerHTML = QUICK_DESCRIPTIONS.map((desc) => `
         <button type="button" data-desc="${desc}"
-          class="quick-desc-btn shrink-0 px-3 py-1.5 rounded-full bg-slate-100 hover:bg-teal-50 hover:text-[#0f766e] text-slate-700 text-xs font-medium border border-slate-200/80 transition active:scale-95">
+          class="quick-desc-btn px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-teal-50 hover:text-[#0f766e] text-slate-700 text-xs font-medium border border-slate-200/80 transition active:scale-95">
           ${desc}
         </button>
       `).join('');
@@ -1275,15 +1275,65 @@
       });
     }
 
+    function getFilteredMonthTotals(summary) {
+      const isFiltered = activeCategoryFilter !== 'TUTTE' || activeMethodFilter !== 'ALL' || activeSyncFilter !== 'ALL';
+      if (!isFiltered) {
+        return {
+          isFiltered: false,
+          label: 'Uscite mese',
+          totalOut: summary.totalOut,
+          totalCard: summary.totalCard,
+          totalCash: summary.totalCash
+        };
+      }
+
+      const matching = summary.movements.filter((m) => {
+        const matchCat = activeCategoryFilter === 'TUTTE' || m.category === activeCategoryFilter;
+        const matchMethod = activeMethodFilter === 'ALL' || m.paymentMethod === activeMethodFilter;
+        const matchSync =
+          activeSyncFilter === 'ALL' ||
+          (activeSyncFilter === 'PENDING' && !m.transferred) ||
+          (activeSyncFilter === 'TRANSFERRED' && m.transferred);
+        return matchCat && matchMethod && matchSync;
+      });
+
+      let totalOut = 0;
+      let totalCard = 0;
+      let totalCash = 0;
+      matching.forEach((m) => {
+        totalOut = round2(totalOut + m.amount);
+        if (m.paymentMethod === 'Carta') {
+          totalCard = round2(totalCard + m.amount);
+        } else {
+          totalCash = round2(totalCash + m.amount);
+        }
+      });
+
+      const label = activeCategoryFilter !== 'TUTTE'
+        ? activeCategoryFilter
+        : (activeMethodFilter !== 'ALL' ? `Uscite ${activeMethodFilter}` : 'Uscite filtrate');
+
+      return {
+        isFiltered: true,
+        label,
+        totalOut,
+        totalCard,
+        totalCash
+      };
+    }
+
     function renderHeaderAndKpis() {
       const summary = computeMonthSummary(state.currentMonth);
       const cumSummary = computeCumulativeSummary();
       const monthMeta = MONTHS.find((m) => m.key === state.currentMonth);
       const monthLabel = monthMeta ? monthMeta.label : state.currentMonth;
+      const activeTotals = getFilteredMonthTotals(summary);
 
-      document.getElementById('kpiMonthTotal').textContent = formatEuro(summary.totalOut);
-      document.getElementById('kpiMonthCard').textContent = formatEuro(summary.totalCard);
-      document.getElementById('kpiMonthCash').textContent = formatEuro(summary.totalCash);
+      const kpiLabelEl = document.getElementById('kpiMonthTotalLabel');
+      if (kpiLabelEl) kpiLabelEl.textContent = activeTotals.label;
+      document.getElementById('kpiMonthTotal').textContent = formatEuro(activeTotals.totalOut);
+      document.getElementById('kpiMonthCard').textContent = formatEuro(activeTotals.totalCard);
+      document.getElementById('kpiMonthCash').textContent = formatEuro(activeTotals.totalCash);
       document.getElementById('kpiCumulativeTotal').textContent = formatEuro(cumSummary.totalOut);
 
       document.getElementById('movementsBadge').textContent = String(summary.movements.length);
@@ -1349,9 +1399,17 @@
         monthPanel.classList.add('hidden');
       }
 
-      document.getElementById('sumMonthTotal').textContent = formatEuro(summary.totalOut);
-      document.getElementById('sumMonthCard').textContent = formatEuro(summary.totalCard);
-      document.getElementById('sumMonthCash').textContent = formatEuro(summary.totalCash);
+      const activeTotals = getFilteredMonthTotals(summary);
+      const sumLabelEl = document.getElementById('sumMonthTotalLabel');
+      if (sumLabelEl) {
+        sumLabelEl.textContent = activeTotals.label;
+        sumLabelEl.className = activeTotals.isFiltered
+          ? 'text-[10px] font-extrabold uppercase text-[#0f766e] truncate'
+          : 'text-[10px] font-bold uppercase text-slate-500 truncate';
+      }
+      document.getElementById('sumMonthTotal').textContent = formatEuro(activeTotals.totalOut);
+      document.getElementById('sumMonthCard').textContent = formatEuro(activeTotals.totalCard);
+      document.getElementById('sumMonthCash').textContent = formatEuro(activeTotals.totalCash);
 
       const expenseByCat = {};
       CATEGORIES.forEach((c) => { expenseByCat[c.name] = 0; });
@@ -1362,18 +1420,33 @@
       document.getElementById('categoryBreakdownList').innerHTML = CATEGORIES.map((cat) => {
         const val = expenseByCat[cat.name] || 0;
         const barWidth = summary.totalOut > 0 ? Math.round((val / summary.totalOut) * 100) : 0;
+        const isCatSelected = activeCategoryFilter === cat.name;
         return `
-          <div class="bg-slate-50 rounded-xl px-3 py-2 border border-slate-100 space-y-1">
+          <button type="button" data-breakdown-cat="${cat.name}"
+            class="breakdown-cat-btn w-full text-left rounded-xl px-3 py-2 border transition space-y-1 ${
+              isCatSelected
+                ? 'bg-teal-50/90 border-[#0f766e] ring-1 ring-[#0f766e]/30'
+                : 'bg-slate-50 border-slate-100 hover:bg-slate-100/70'
+            }">
             <div class="flex items-center justify-between gap-2">
-              <span class="truncate font-semibold text-slate-700">${cat.name}</span>
+              <span class="truncate font-semibold ${isCatSelected ? 'text-[#0f766e] font-bold' : 'text-slate-700'}">${cat.name}</span>
               <span class="font-bold text-slate-900 shrink-0 tabular-nums">${formatEuro(val)}</span>
             </div>
             <div class="w-full h-1.5 bg-slate-200/80 rounded-full overflow-hidden">
               <div class="h-full bg-[#0f766e] rounded-full transition-all duration-300" style="width: ${barWidth}%"></div>
             </div>
-          </div>
+          </button>
         `;
       }).join('');
+
+      document.querySelectorAll('.breakdown-cat-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const chosen = btn.getAttribute('data-breakdown-cat');
+          activeCategoryFilter = activeCategoryFilter === chosen ? 'TUTTE' : chosen;
+          renderHeaderAndKpis();
+          renderMovementsSection();
+        });
+      });
 
       document.getElementById('sumCumTotal').textContent = formatEuro(cumSummary.totalOut);
       document.getElementById('sumCumCard').textContent = formatEuro(cumSummary.totalCard);
@@ -1468,6 +1541,7 @@
       filterContainer.querySelectorAll('.filter-chip').forEach((btn) => {
         btn.addEventListener('click', () => {
           activeCategoryFilter = btn.getAttribute('data-filter');
+          renderHeaderAndKpis();
           renderMovementsSection();
         });
       });
@@ -2007,6 +2081,7 @@
       document.querySelectorAll('.method-filter-btn').forEach((btn) => {
         btn.addEventListener('click', () => {
           activeMethodFilter = btn.getAttribute('data-method-filter');
+          renderHeaderAndKpis();
           renderMovementsSection();
         });
       });
@@ -2014,6 +2089,7 @@
       document.querySelectorAll('.sync-filter-btn').forEach((btn) => {
         btn.addEventListener('click', () => {
           activeSyncFilter = btn.getAttribute('data-sync-filter');
+          renderHeaderAndKpis();
           renderMovementsSection();
         });
       });
